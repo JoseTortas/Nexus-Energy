@@ -1,35 +1,54 @@
-# Nexus Energy · Simulador fotovoltaico
+# Nexus Energy
 
-Aplicación estática para la situación problema de TE1020, grupo 302. Incluye el caso del aula, 65 registros comerciales de Syscom y un reporte que se genera con los datos activos. El navegador realiza todos los cálculos.
+**Simulador fotovoltaico para dimensionamiento y evaluación económica.**
 
-## Abrir y publicar
+Nexus Energy convierte un inventario de cargas en una propuesta que se puede revisar con el responsable de un inmueble. Permite estimar cuánta energía aportaría un arreglo solar, qué cargas podría sostener la batería durante un corte y en cuánto tiempo se recuperaría la inversión bajo una tarifa determinada. Cada propuesta conserva en PDF el escenario que dio origen a sus cifras.
 
-1. Extrae el ZIP y abre `index.html` para probarlo.
-2. Sube el **contenido** de este paquete a la raíz de tu repositorio de GitHub. Conserva `assets/` y `.nojekyll`.
-3. En **Settings → Pages**, activa **Deploy from a branch**, elige tu rama principal y **/ (root)**.
-4. Abre la URL que muestra GitHub Pages en incógnito y desde otro dispositivo. Prueba cambiar una carga, buscar un modelo y generar el reporte.
-5. En Canvas, proporciona el nombre **Nexus Energy**, la URL de GitHub Pages y el enlace al repositorio en el formato indicado por la consigna.
+![Vista aérea de un arreglo fotovoltaico](assets/solar.webp)
 
-## Capturar precios
+## Evaluar un espacio
 
-- La web precarga 64 precios de venta de la tabla compartida para TE1020. Sus cifras aplican un incremento del 25 % sobre el costo. El EPEVER ELD10KGG2 quedó por cotizar. Para completar la inversión y recuperación en **Evaluación económica**, captura el costo adicional de instalación y la tarifa del inmueble. Las ediciones de precios durante la visita se conservan al cambiar de modelo y se reinician al recargar.
-- Para que el precio aparezca en todas las visitas, abre `catalogo.js`, localiza el SKU en `modelo` y cambia `"precioMXN": null` por el importe numérico, sin comas ni símbolo de moneda. Actualiza `fechaConsulta` y `estadoPrecio` si corresponde. Guarda y sube el archivo actualizado. Deja `null` cuando falte una cotización.
-- **Imprimir / Guardar PDF** abre la ventana de impresión con la propuesta ya generada. Selecciona **Guardar como PDF**. Puedes capturar el nombre y la matrícula en la sección Propuesta para esa copia. El nombre y la matrícula del responsable están precargados en el HTML y son editables para cada copia.
+Abre `index.html` en el navegador. El caso de un aula escolar ya está cargado y todos los cálculos se ejecutan en el dispositivo.
 
-## Comprobación del caso inicial
+1. **Describe la demanda.** En *Consumo*, captura cantidad, potencia, horas de servicio y porcentaje de uso por equipo. La demanda simultánea suma la potencia nominal de las cargas activas. El consumo diario incorpora además su tiempo efectivo de operación.
+2. **Dimensiona la generación.** Elige el mes, las horas solares pico (HSP) y el rendimiento global. Distribuye los módulos en cadenas y revisa la tensión y corriente en cada entrada de seguimiento del punto de máxima potencia (MPPT). La gráfica anual muestra en qué meses la generación estimada alcanza el consumo de un día de uso.
+3. **Define qué debe seguir encendido.** En *Baterías*, ajusta la carga de respaldo y la autonomía deseada. Esta decisión puede diferir del inventario completo: en el caso del aula, el aire acondicionado cuenta para el consumo y queda fuera del respaldo.
+4. **Cotiza y compara.** Captura la tarifa en MXN/kWh, revisa precios y costos de instalación, y compara escenarios. En *Propuesta*, usa **Vista previa** o **Imprimir / Guardar PDF** para conservar los resultados antes de cambiar los parámetros.
 
-- Inventario estimado: **33.6895 kWh/día** y **4.531 kW** simultáneos a potencia nominal. Se modela el Mitsubishi MGPLZ-100VEA con 2.79 kW nominales en frío, 13.5 horas de servicio y 70 % de carga equivalente, para **26.3655 kWh/día**. Confirma que el cassette esté conectado a la unidad exterior PUZ-SM100VKA. Si comparte otra unidad, sustituye el supuesto por la energía atribuible al aula.
-- Módulos: **16 × 645 W = 10.32 kWp**. Diciembre se carga con **4 HSP/día** ilustrativas. Con 80 % de rendimiento, el día de referencia arroja **33.02 kWh**. Cambia el mes, la latitud y la hora en el Laboratorio solar. La geometría visual se calcula para el día 15 y la sombra representa la dirección y longitud sobre un plano. El modelo de energía usa las HSP editables, sin simulación de pérdidas por sombra.
-- Se conectan ocho módulos por cadena y una cadena a cada entrada MPPT. A valores nominales, **355.68 V de operación**, **430.4 V en circuito abierto** y **14.51 A de operación por MPPT**. Confirma Voc con temperatura fría del sitio.
-- Inversor: Hoymiles HYS9.6LVUSG1, con 14.4 kWp de entrada FV, dos MPPT de 125–500 V, 32 A de operación y 40 A de cortocircuito por MPPT. El máximo absoluto de entrada es 550 V. Confirma en sitio el Voc corregido por frío y la tensión del tablero. La ficha del fabricante indica respaldo 120/240 V.
-- Banco: una Ritar RES20010K de **51.2 V y 200 Ah**, con **10.24 kWh nominales calculados**, **7.3728 kWh útiles estimados** y **4.23 horas** a la carga inicial de respaldo de **1.741 kW**. Syscom indica compatibilidad con la línea Hoymiles HYS. El respaldo inicial excluye el aire compartido.
-- Los equipos principales suman **$150,823.30 MXN** al precio de venta de referencia. El montaje y las protecciones se cotizan tras verificar la estructura y la instalación. Confirma IVA y vigencia con el proveedor.
-- El ahorro anual usa los doce valores de HSP ilustrativos definidos en `solar.js`, con los días de uso repartidos proporcionalmente por mes. Editar HSP sustituye el valor del mes activo para el cálculo actual. Con 200 días de uso, 75 % de aprovechamiento y $3.50 MXN/kWh supuestos, la inversión es **$198,086.82 MXN**, el ahorro es **$17,657.31 MXN/año** y la recuperación simple es **11.22 años**.
-- El escenario eléctrico supone tablero de **120/240 V** y temperatura mínima de **−10 °C**, ambos editables. El coeficiente de Voc de **−0.20 %/°C** arroja **460.53 V por cadena** frente a un máximo de 550 V. Confirma el tablero y la temperatura de diseño para una instalación real.
+## Caso de referencia · Aula escolar
 
-## Archivos
+La climatización domina el balance. El caso atribuye al Mitsubishi MGPLZ-100VEA una potencia eléctrica de 2.79 kW durante 13.5 horas de servicio, con una carga equivalente del 70 %. Eso representa **26.37 de los 33.69 kWh** que consume el aula por día de uso. Una medición del consumo atribuible al salón es especialmente importante si varios espacios comparten la unidad exterior.
 
-- `index.html`, `styles.css` y `app.js` contienen la interfaz y el reporte.
-- `modelo.js` calcula cargas, producción, validaciones, autonomía y presupuesto.
-- `catalogo.js` incluye una copia local de los datos del catálogo de cotización.
-- `assets/` contiene la imagen ilustrativa y los recursos de marca.
+| Decisión | Configuración de referencia | Resultado |
+|---|---|---|
+| Generación | 16 módulos LONGi LR772HVH645M de 645 Wp | 10.32 kWp instalados |
+| Conversión | Hoymiles HYS9.6LVUSG1 de 9.6 kVA. Una cadena de ocho módulos por MPPT | 355.68 V y 14.51 A de operación por entrada |
+| Respaldo | Una batería RES20010K de 51.2 V y 200 Ah. Descarga admisible del 80 % y eficiencia del 90 % | 7.37 kWh útiles, equivalentes a 4.23 h con una carga de 1.741 kW |
+| Inversión | Equipos por $150,823.30 e instalación estimada en $47,263.52 | **$198,086.82 MXN** |
+
+**Cómo interpretar diciembre.** Con 4 HSP y un rendimiento global del 80 %, el arreglo genera `10.32 × 4 × 0.80 = 33.024 kWh/día`. Frente a 33.6895 kWh de consumo, el déficit diario estimado es **0.67 kWh**. El diseño contempla apoyo de la red. Aun en meses con excedente diario, el horario de generación influye en cuánta energía puede aprovechar el aula.
+
+**Cómo interpretar el retorno.** El modelo reparte los días de uso entre los doce meses. Para cada mes toma el menor valor entre generación y consumo diarios, aplica el porcentaje de aprovechamiento y suma la energía de red evitada. Con 200 días de uso, 75 % de aprovechamiento y $3.50 MXN/kWh, el resultado es **$17,657.31 MXN de ahorro anual y 11.22 años de recuperación simple**. Como prueba reproducible, cambia únicamente la tarifa a $4.00 MXN/kWh: la recuperación pasa a **9.82 años**. Quedan fuera del cálculo los cargos por demanda, la venta de excedentes, la degradación y las reposiciones.
+
+## Alcance de la propuesta
+
+- **Recurso solar.** El perfil mensual inicial de HSP es ilustrativo. Para analizar un inmueble, sustituye el valor del mes en estudio por el recurso del sitio. El laboratorio representa el recorrido solar del día 15 en hora solar local. Las sombras ilustran la geometría sobre el plano y el cálculo energético utiliza las HSP y el rendimiento introducidos.
+- **Validación eléctrica.** El caso supone un tablero de 120/240 V y una temperatura mínima de diseño de −10 °C. Con el coeficiente térmico del módulo, la tensión de circuito abierto en frío es de 460.53 V por cadena frente a un límite de 550 V del inversor. Antes de cerrar una propuesta de instalación, corresponde verificar el tablero, la temperatura de diseño, el reparto por fase, el factor de potencia y las corrientes de arranque.
+- **Datos comerciales.** El catálogo reúne 65 registros de Syscom México. Los selectores distinguen equipos simulables de referencias para consulta y enlazan la ficha de cada modelo. Los precios y existencias corresponden a la fecha indicada en cada registro. La cotización base incorpora 64 precios de venta con un incremento del 25 % sobre costo. El EPEVER ELD10KGG2 queda por cotizar. Confirma vigencia, disponibilidad e IVA al emitir una cotización.
+
+## Ejecutar, publicar y mantener
+
+El sitio utiliza HTML, CSS y JavaScript, con imágenes y catálogo incluidos en el repositorio. Para probar la copia distribuida, extrae el ZIP y abre `index.html`. Para servirla en GitHub Pages, coloca su contenido en la raíz del repositorio, conserva `.nojekyll` y selecciona la rama y la carpeta raíz en **Settings → Pages**. Verifica la URL pública en una sesión privada y desde otro dispositivo. Una prueba completa consiste en editar una carga, consultar un equipo y cotejar el escenario con el PDF generado desde esa misma URL.
+
+| Para actualizar… | Archivo |
+|---|---|
+| Inventario, parámetros iniciales, perfiles eléctricos y ecuaciones | [modelo.js](modelo.js) |
+| Precios, existencias, proveedor, enlace y fecha de consulta | [catalogo.js](catalogo.js) |
+| Perfil mensual y posición solar | [solar.js](solar.js) |
+| Vista del laboratorio y sombras | [movimiento.js](movimiento.js) |
+| Selección de modelos, presupuesto y reporte | [app.js](app.js) |
+| Contenido, navegación, estilos y recursos de marca | [index.html](index.html), [studio.js](studio.js), [styles.css](styles.css), [studio.css](studio.css) y [assets](assets/) |
+
+Al incorporar un equipo, registra primero el modelo comercial y su fuente. Para habilitarlo en el simulador, incorpora también sus parámetros eléctricos documentados y comprueba una combinación representativa. Al actualizar precios, registra la fecha y conserva un valor nulo si falta cotización. Las ediciones hechas en el navegador se aplican a la sesión.
+
+**Responsable del desarrollo:** José Alberto Castro Valenzuela · TE1020, Análisis de Circuitos Eléctricos · Tecnológico de Monterrey.
