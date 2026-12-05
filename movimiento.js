@@ -1,9 +1,18 @@
 "use strict";
 
 const sunCanvas = $("sun-canvas");
-const ctx = sunCanvas.getContext("2d");
+const ctx = sunCanvas.getContext("2d", {alpha:false});
 const hourControl = $("solar-hour");
 const timeField = $("solar-time");
+const mobileScene = matchMedia("(pointer: coarse), (max-width: 760px)");
+let paintRequest = 0;
+function queueScene() {
+  if (!paintRequest) paintRequest = requestAnimationFrame(() => {
+    paintRequest = 0;
+    if (!playing) drawSun();
+  });
+}
+let sceneVisible = true;
 let frame = 0;
 let playing = false;
 let lastTick = 0;
@@ -35,7 +44,7 @@ function visibleGround(points) {
   }
   return result.map(v=>project(...v));
 }
-cameraAngle.addEventListener("input",()=>{yaw=Number(cameraAngle.value)*Math.PI/180;drawSun();});
+cameraAngle.addEventListener("input",()=>{yaw=Number(cameraAngle.value)*Math.PI/180;queueScene();});
 function shape(points, fill, stroke) {
   ctx.beginPath();
   points.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
@@ -105,24 +114,42 @@ function drawModule(panel, sun, beam, ambient) {
   const sheen = .5 + .26 * sun.east;
   glass.addColorStop(sheen,"rgb(22,"+Math.round(41+36*ambient+17*beam)+","+Math.round(65+54*ambient)+")");
   glass.addColorStop(1,"#122e4c");
-  for (let row=0;row<4;row++) {
-    for (let col=0;col<12;col++) {
-      const left=.013+col*.0815, right=left+.077;
-      const back=.043+row*.235, front=back+.215;
-      shape([surface(left,back),surface(right,back),surface(right,front),surface(left,front)],glass);
+  let cells = cellPaths.get(panel);
+  if (!cells || cells.yaw !== yaw) {
+    const path = new Path2D();
+    for (let row=0; row<4; row++) {
+      for (let col=0; col<12; col++) {
+        const left=.013+col*.0815, right=left+.077;
+        const back=.043+row*.235, front=back+.215;
+        path.moveTo(...surface(left,back));
+        path.lineTo(...surface(right,back));
+        path.lineTo(...surface(right,front));
+        path.lineTo(...surface(left,front));
+        path.closePath();
+      }
     }
+    cells = {yaw,path};
+    cellPaths.set(panel,cells);
   }
+  ctx.fillStyle = glass;
+  ctx.fill(cells.path);
   ctx.lineWidth=.7;
   shape([surface(.5,0),surface(.5,1)],null,trim);
   ctx.lineWidth=1;
 }
+const panels = [-1.35,.72].map(y => [[-1.9,y,.36],[1.2,y,.36],[1.2,y+1.1,.91],[-1.9,y+1.1,.91]]);
+const cellPaths = new Map();
+let solarSamples;
 let cachedOrbit;
 function orbitPath(month,latitude) {
   if (cachedOrbit && cachedOrbit.month === month && cachedOrbit.latitude === latitude && cachedOrbit.yaw === yaw) return cachedOrbit.path;
   const path = new Path2D();
   let pen = false;
-  for(let h=0;h<=24;h+=.1) {
-    const point = NexusSun.position(month,latitude,h);
+  if (!solarSamples || solarSamples.month !== month || solarSamples.latitude !== latitude) {
+    const points = Array.from({length:241}, (_,i) => NexusSun.position(month,latitude,i/10));
+    solarSamples = {month,latitude,points};
+  }
+  for (const point of solarSamples.points) {
     const [pathX,pathY] = sunPoint(point);
     if(Math.abs(pathX-450)>450 || point.up <= 0 || pathY >= Math.min(282,ridgeHeight(pathX+yaw*900/Math.PI,0),ridgeHeight(pathX+yaw*900/Math.PI,1))) { pen=false; continue; }
 
@@ -192,7 +219,6 @@ function drawSun() {
   ctx.strokeStyle = "#ffdf9e";
   ctx.stroke(orbitPath(month,latitude));
   ctx.setLineDash([]);
-  const panels = [-1.35,.72].map(y => [[-1.9,y,.36],[1.2,y,.36],[1.2,y+1.1,.91],[-1.9,y+1.1,.91]]);
   const beam = directSun(sun);
   if (beam > 0) {
     ctx.save(); ctx.beginPath(); ctx.rect(0,282,900,238); ctx.clip();
@@ -203,13 +229,13 @@ function drawSun() {
     ctx.lineCap = "round";
     const softness = .65 + 1.8*(1-ramp(3,22,sun.altitude));
     for (const panel of panels) {
-      ctx.filter = "blur(" + softness + "px)";
+      if (!mobileScene.matches) ctx.filter = "blur(" + softness + "px)";
       shape(visibleGround(panel.map(groundHit)), "rgba(5,14,24," + opacity + ")");
       for (const corner of panel) {
         const [x,y,z] = corner;
         const foot = [x + (x===panel[0][0] ? .08 : -.08), y + (y===panel[0][1] ? .08 : -.08)];
         const tip = groundHit([...foot,z-.085+.5*(foot[1]-y)]);
-        ctx.filter = "blur(.6px)";
+        if (!mobileScene.matches) ctx.filter = "blur(.6px)";
         shape(visibleGround([foot,tip]),null,ctx.strokeStyle);
         const [cx,cy] = project(...foot);
         ctx.beginPath(); ctx.ellipse(cx,cy,4,1.7,0,0,2*Math.PI);
@@ -234,7 +260,11 @@ function drawSun() {
     : "Sol bajo el horizonte · Sin sombra directa";
 }
 function tick(time) {
-  if(!playing) return;
+  if (!playing || !sceneVisible) return;
+  if (mobileScene.matches && lastTick && time-lastTick < 32) {
+    frame=requestAnimationFrame(tick);
+    return;
+  }
   if(lastTick) clock=(clock+Math.min(time-lastTick,90)*.00065)%24;
   lastTick=time;
   hourControl.value=clock;
@@ -272,12 +302,35 @@ timeField.addEventListener("blur", () => {
   }
   timeField.value = NexusSun.hoursLabel(+hourControl.value);
 });
-hourControl.addEventListener("input",()=>{stopSun();drawSun();});
+hourControl.addEventListener("input",()=>{stopSun();queueScene();});
 $("reset").addEventListener("click",()=>{stopSun();hourControl.value=9;cameraAngle.value=20;yaw=Math.PI/9;drawSun();});
-for(const id of ["month","latitude"]) $(id).addEventListener("input",drawSun);
+for(const id of ["month","latitude"]) $(id).addEventListener("input",queueScene);
 document.addEventListener("visibilitychange",()=>{if(document.hidden) stopSun();});
 
-drawSun();
+function resizeScene(cssWidth) {
+  if (!cssWidth) return;
+  const width = mobileScene.matches ? Math.min(900, Math.round(cssWidth * Math.min(devicePixelRatio,1.5))) : 900;
+  const height = Math.max(1,Math.round(width*520/900));
+  if (sunCanvas.width !== width || sunCanvas.height !== height) {
+    sunCanvas.width = width;
+    sunCanvas.height = height;
+  }
+  ctx.setTransform(width/900,0,0,height/520,0,0);
+  queueScene();
+}
+sunCanvas.style.aspectRatio = "900 / 520";
+new ResizeObserver(([entry]) => resizeScene(entry.contentRect.width)).observe(sunCanvas);
+mobileScene.addEventListener("change", () => resizeScene(sunCanvas.getBoundingClientRect().width));
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(([entry]) => {
+    sceneVisible = entry.isIntersecting;
+    if (!playing) return;
+    cancelAnimationFrame(frame);
+    lastTick=0;
+    if (sceneVisible) frame=requestAnimationFrame(tick);
+  }).observe(sunCanvas);
+}
+resizeScene(sunCanvas.getBoundingClientRect().width);
 let scrub = null;
 sunCanvas.addEventListener("pointerdown", event => {
   if (!event.isPrimary || event.button !== 0) return;
