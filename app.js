@@ -4,10 +4,16 @@ const $ = id => document.getElementById(id);
 const model = NexusModel;
 const catalog = NexusCatalog;
 const productByModel = new Map(catalog.map(product => [product.modelo, product]));
-const num = (value, digits = 2) => value == null ? "Por confirmar" :
-  new Intl.NumberFormat("es-MX", { maximumFractionDigits: digits }).format(value);
-const money = value => value == null ? "Por cotizar" :
-  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(value);
+const numberFormats = new Map();
+function num(value, digits = 2) {
+  if (value == null) return "Por confirmar";
+  if (!numberFormats.has(digits)) {
+    numberFormats.set(digits, new Intl.NumberFormat("es-MX", {maximumFractionDigits:digits}));
+  }
+  return numberFormats.get(digits).format(value);
+}
+const pesoFormat = new Intl.NumberFormat("es-MX", {style:"currency", currency:"MXN"});
+const money = value => value == null ? "Por cotizar" : pesoFormat.format(value);
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const equipment = ["panel", "inverter", "battery"];
@@ -171,8 +177,7 @@ function alternative(c, r) {
       candidate.payback == null || candidate.payback >= r.payback) return null;
   return candidate;
 }
-function alternatives(c, r) {
-  const smaller = alternative(c, r);
+function alternatives(c, r, smaller = alternative(c, r)) {
   const shifted = c.capture < 85 && r.payback != null ? model.calculate({ ...c, capture: 85 }) : null;
   const parts = [];
   if (smaller) {
@@ -255,8 +260,9 @@ function render() {
   const delta = r.generation - r.daily;
   $("scenario-status").textContent = (delta >= 0 ? "Excedente estimado: " : "Déficit estimado: ") + fmt(Math.abs(delta), "kWh/día") + ".";
   $("economics").innerHTML = economics(r, c);
-  $("return-options").innerHTML = alternatives(c, r);
-  if (alternative(c, r)) $("return-options").insertAdjacentHTML("beforeend",
+  const smaller = alternative(c, r);
+  $("return-options").innerHTML = alternatives(c, r, smaller);
+  if (smaller) $("return-options").insertAdjacentHTML("beforeend",
     '<button type="button" class="button outline compact" data-return="smaller">Probar con dos paneles menos</button>');
   if (c.capture < 85 && r.payback != null) $("return-options").insertAdjacentHTML("beforeend",
     '<button type="button" class="button outline compact" data-return="shifted">Probar 85 % de aprovechamiento</button>');

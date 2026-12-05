@@ -116,6 +116,22 @@ function drawModule(panel, sun, beam, ambient) {
   shape([surface(.5,0),surface(.5,1)],null,trim);
   ctx.lineWidth=1;
 }
+let cachedOrbit;
+function orbitPath(month,latitude) {
+  if (cachedOrbit && cachedOrbit.month === month && cachedOrbit.latitude === latitude && cachedOrbit.yaw === yaw) return cachedOrbit.path;
+  const path = new Path2D();
+  let pen = false;
+  for(let h=0;h<=24;h+=.1) {
+    const point = NexusSun.position(month,latitude,h);
+    const [pathX,pathY] = sunPoint(point);
+    if(Math.abs(pathX-450)>450 || point.up <= 0 || pathY >= Math.min(282,ridgeHeight(pathX+yaw*900/Math.PI,0),ridgeHeight(pathX+yaw*900/Math.PI,1))) { pen=false; continue; }
+
+    if(pen) path.lineTo(pathX,pathY); else path.moveTo(pathX,pathY);
+    pen=true;
+  }
+  cachedOrbit = {month,latitude,yaw,path};
+  return path;
+}
 function drawSun() {
   const latitude = $("latitude").valueAsNumber;
   if (!Number.isFinite(latitude) || !$("latitude").validity.valid) return;
@@ -172,18 +188,9 @@ function drawSun() {
   for(let y=-18;y<=6;y++) shape(visibleGround([[-12,y],[12,y]]),null,"#8cb8d52e");
   ctx.beginPath();
   ctx.restore();
-  let pen = false;
-  for(let h=0;h<=24;h+=.1) {
-    const point = NexusSun.position(month,latitude,h);
-    const [pathX,pathY] = sunPoint(point);
-    if(Math.abs(pathX-450)>450 || point.up <= 0 || pathY >= Math.min(282,ridgeHeight(pathX+yaw*900/Math.PI,0),ridgeHeight(pathX+yaw*900/Math.PI,1))) { pen=false; continue; }
-    const [x,y] = sunPoint(point);
-    if(pen) ctx.lineTo(x,y); else ctx.moveTo(x,y);
-    pen=true;
-  }
   ctx.setLineDash([4,7]);
   ctx.strokeStyle = "#ffdf9e";
-  ctx.stroke();
+  ctx.stroke(orbitPath(month,latitude));
   ctx.setLineDash([]);
   const panels = [-1.35,.72].map(y => [[-1.9,y,.36],[1.2,y,.36],[1.2,y+1.1,.91],[-1.9,y+1.1,.91]]);
   const beam = directSun(sun);
